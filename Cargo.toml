@@ -48,7 +48,7 @@ componentized-constants = { path = "./crates/componentized-constants", version =
 futures = { version = "0.3", default-features = false, features = ["executor"] }
 test-harness = { path = "./crates/test-harness" }
 wasmtime = { version = "51", default-features = false, features = ["anyhow", "component-model", "component-model-async", "cranelift", "runtime"] }
-wit-bindgen = "0.63"
+wit-bindgen = "0.64"
 wit-component = "0.263.0"
 wit-parser = "0.263.0"
 
