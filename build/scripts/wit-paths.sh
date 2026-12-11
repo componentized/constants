@@ -33,7 +33,10 @@ cd "$(dirname "$0")/../.."
 # `greeter  components/greeter  components/greeter/src`, a target in the crate's own directory, e.g.
 # build.rs, is a file, others are their directory, e.g. src
 cargo metadata --no-deps --format-version 1 | jq -r --args '
-    .workspace_root as $root
+    # the paths of cargo separated by `/`, on windows cargo separates them with `\`
+    def slash: gsub("\\\\"; "/");
+    (.workspace_root |= slash | .packages[] |= (.manifest_path |= slash | .targets[].src_path |= slash))
+    | .workspace_root as $root
     | (.packages | map({key: .name, value: .}) | from_entries) as $packages
     | def relative: if . == $root then "." else ltrimstr($root + "/") end;
       def dir: sub("/[^/]*$"; "");

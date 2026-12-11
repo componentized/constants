@@ -30,10 +30,29 @@ mkdir -p "${root}"
 download=$(mktemp -d "${root}/.cargo-binstall.XXXXXX")
 trap 'rm -rf "${download}"' EXIT
 
+# a zip is extracted with unzip, else with a bsdtar, which reads zips too: tar on macOS, and on
+# windows, whose git bash has neither unzip nor a tar that reads zips, the tar windows ships
+unzip_archive() {
+  local windows_tar=""
+  if [[ -n "${SYSTEMROOT:-}" ]] && command -v cygpath > /dev/null; then
+    windows_tar="$(cygpath -u "${SYSTEMROOT}")/System32/tar.exe"
+  fi
+  if command -v unzip > /dev/null; then
+    unzip -q "$1" -d "$2"
+  elif [[ "$(tar --version 2> /dev/null)" == *bsdtar* ]]; then
+    tar -xf "$1" -C "$2"
+  elif [[ -n "${windows_tar}" && -f "${windows_tar}" ]]; then
+    "${windows_tar}" -xf "$1" -C "$2"
+  else
+    echo "no unzip, nor a bsdtar, to extract ${archive}" >&2
+    return 1
+  fi
+}
+
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "${download}/${archive}" \
   "https://github.com/cargo-bins/cargo-binstall/releases/download/v${version}/${archive}"
 case "${format}" in
-  zip) unzip -q "${download}/${archive}" -d "${download}" ;;
+  zip) unzip_archive "${download}/${archive}" "${download}" ;;
   tgz) tar xzf "${download}/${archive}" -C "${download}" ;;
 esac
 
