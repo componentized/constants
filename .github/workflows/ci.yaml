@@ -129,8 +129,6 @@ jobs:
             target: aarch64-unknown-linux-musl
           - os: macos-26
             target: aarch64-apple-darwin
-          - os: macos-26-intel
-            target: x86_64-apple-darwin
           - os: windows-2025
             target: x86_64-pc-windows-msvc
           - os: windows-11-arm
@@ -184,6 +182,35 @@ jobs:
         run: Expand-Archive -Path "dist/${env:CLI_BIN}-${{ matrix.target }}.zip" -DestinationPath smoke
       - name: Install wasmtime
         uses: bytecodealliance/actions/wasmtime/setup@v1.1.3
+      - name: Install make
+        # for a smoke test that runs make. The runners' make is a native windows build, which mangles the
+        # quoting of what it passes to bash, e.g. each $(shell …) of the build. MSYS2's make runs its
+        # recipes with MSYS2's bash. Git for Windows has no make, so it's found on the path.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed make
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "C:\msys64\usr\bin" | Out-File -FilePath "${env:GITHUB_PATH}" -Encoding utf8 -Append
+      - name: Check make
+        # the make on the path passes what it runs to bash with its quoting, e.g. a glob in a find
+        # -path, and a grep pattern with escapes and a `-`, as the build's $(shell …) need
+        run: |
+          echo "$( command -v make ): $( make --version | head -n 1 )"
+          dir="${RUNNER_TEMP}/make-check"
+          rm -rf "${dir}"
+          mkdir -p "${dir}/target/release" "${dir}/wit"
+          touch "${dir}/wit/wkg.toml" "${dir}/target/release/wkg.toml"
+          cat > "${dir}/Makefile" << 'EOF'
+          SHELL := /bin/bash
+          found := $(shell find . -name wkg.toml -not -path './target/*')
+          matched := $(shell echo '[profile.component-debug]' | grep -c '^\[profile\.component-debug\]$$')
+          check:
+          	@[ "$(found)" = ./wit/wkg.toml ] || { echo "::error::make's find found '$(found)', expected ./wit/wkg.toml" >&2; exit 1; }
+          	@[ "$(matched)" = 1 ] || { echo "::error::make's grep matched '$(matched)', expected 1" >&2; exit 1; }
+          	@echo "make keeps the quoting of what it runs"
+          EOF
+          make -C "${dir}" check
       - name: Smoke test cli
         # the repository's scripts/smoke-test-cli.sh runs the unpacked cli, given its path and a
         # directory for its files

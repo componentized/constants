@@ -36,7 +36,7 @@ name=".sbom-${target}"
 # the name and directory of each package of the workspace
 packages=$(
     cargo metadata --no-deps --format-version 1 \
-        | jq -r '.workspace_members as $members | .packages[] | select(.id | IN($members[])) | "\(.name)\t\(.manifest_path | rtrimstr("/Cargo.toml"))"'
+        | jq -r '.workspace_members as $members | .packages[] | select(.id | IN($members[])) | "\(.name)\t\(.manifest_path | gsub("\\\\"; "/") | rtrimstr("/Cargo.toml"))"'
 )
 
 # remove what's left beside the packages' Cargo.toml when generating fails
