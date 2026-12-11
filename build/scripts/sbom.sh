@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Managed by componentized/build and synced into each repository by `make update-build`. Change it
+# in https://github.com/componentized/build, `make check-build` fails when a copy is changed.
+
 # Generate the CycloneDX SBOM of a component the build makes, or of the interface, from how it's made.
 #
 #   build/scripts/sbom.sh cargo <wasm> <out> <package sbom> <target>  a component built with cargo
@@ -320,8 +323,10 @@ case "$kind" in
         ;;
     interface)
         lock="${1:?the wkg.lock is undefined}"
-        # each version of each package in wkg.lock, a line of its name, registry, version and digest
-        packages=$(awk '
+        # each version of each package in wkg.lock, a line of its name, registry, version and digest. A
+        # missing lock has no packages, e.g. an interface without dependencies.
+        packages=""
+        [[ -f "$lock" ]] && packages=$(awk '
             /^\[\[packages\]\]/ { name = ""; registry = "" }
             /^name = / { gsub(/"/, "", $3); name = $3 }
             /^registry = / { gsub(/"/, "", $3); registry = $3 }
