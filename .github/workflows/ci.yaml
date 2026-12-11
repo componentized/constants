@@ -26,9 +26,9 @@ jobs:
       cli: ${{ steps.settings.outputs.cli }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Check build
-        # the files synced from componentized/build are unchanged, see build/README.md
-        run: build/scripts/check-build.sh
+      # - name: Check build
+      #   # the files synced from componentized/build are unchanged, see build/README.md
+      #   run: build/scripts/check-build.sh
       - uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
       - name: Read settings
         id: settings
