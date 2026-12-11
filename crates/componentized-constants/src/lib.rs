@@ -331,12 +331,12 @@ fn create_module(
 
     // encode the values, the flat values each function returns or the items of
     // the stream it returns
-    let mut layout = Layout::new(resolve, DATA_BASE)?;
+    let mut layout = Layout::new(resolve, world, DATA_BASE)?;
     let mut bodies = vec![];
     for constant in &constants {
         let func = constant.func;
         let ty = func.result.as_ref().expect("checked by check_function");
-        let sig = resolve.wasm_signature(AbiVariant::GuestExport, func);
+        let sig = resolve.wasm_signature(world, AbiVariant::GuestExport, func);
         let node = constant.node();
         let context = || {
             let name = qualified_name(resolve, constant.interface, func);
@@ -401,14 +401,20 @@ fn create_module(
             if !func.params.is_empty() && !uses_seed {
                 // a stream starting from the function's arguments
                 let generator = generator.expect("parameters require an expression");
-                let stream =
-                    arguments_stream(resolve, constant.interface, func, stream_ty, generator)
-                        .with_context(expression_context)?;
+                let stream = arguments_stream(
+                    resolve,
+                    world,
+                    constant.interface,
+                    func,
+                    stream_ty,
+                    generator,
+                )
+                .with_context(expression_context)?;
                 bodies.push(Body::Stream(stream));
                 continue;
             }
             if uses_seed {
-                check_arguments(resolve, func).with_context(expression_context)?;
+                check_arguments(resolve, world, func).with_context(expression_context)?;
             }
             // the listed items, or none for a stream generated from `$init` without
             // a `@value`
@@ -634,7 +640,7 @@ fn seed_types(resolve: &Resolve, func: &wit_parser::Function) -> Result<Vec<expr
 
 /// A function generating a stream from its arguments must be async, and take
 /// at most 16 parameters.
-fn check_arguments(resolve: &Resolve, func: &wit_parser::Function) -> Result<()> {
+fn check_arguments(resolve: &Resolve, world: WorldId, func: &wit_parser::Function) -> Result<()> {
     if !matches!(func.kind, FunctionKind::AsyncFreestanding) {
         bail!(
             "a stream generated from arguments must be returned by an async function, e.g. \
@@ -642,7 +648,7 @@ fn check_arguments(resolve: &Resolve, func: &wit_parser::Function) -> Result<()>
         );
     }
     if resolve
-        .wasm_signature(AbiVariant::GuestExportAsync, func)
+        .wasm_signature(world, AbiVariant::GuestExportAsync, func)
         .indirect_params
     {
         bail!("a stream can be generated from at most 16 arguments");
@@ -654,12 +660,13 @@ fn check_arguments(resolve: &Resolve, func: &wit_parser::Function) -> Result<()>
 /// take a parameter of the stream's item type for each of the expression's.
 fn arguments_stream<'a>(
     resolve: &Resolve,
+    world: WorldId,
     interface: Option<&'a WorldKey>,
     func: &'a wit_parser::Function,
     ty: wit_parser::TypeId,
     generator: expr::Generator,
 ) -> Result<streams::Stream<'a>> {
-    check_arguments(resolve, func)?;
+    check_arguments(resolve, world, func)?;
     let params = func.params.len() as u32;
     if params != generator.params {
         let count = |n| match n {

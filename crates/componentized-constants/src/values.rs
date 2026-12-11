@@ -5,7 +5,7 @@ use std::ops::Range;
 use wasm_wave::ast::{Node, NodeType};
 use wasm_wave::parser::ParserError;
 use wit_parser::abi::{FlatTypes, WasmType};
-use wit_parser::{Int, Resolve, SizeAlign, Type, TypeDefKind};
+use wit_parser::{Int, Resolve, SizeAlign, Type, TypeDefKind, WorldId};
 
 use crate::types::{dealias, describe};
 
@@ -35,6 +35,7 @@ enum MapKey {
 /// [`Layout::set_source`].
 pub struct Layout<'a> {
     resolve: &'a Resolve,
+    world: WorldId,
     sizes: SizeAlign,
     src: &'a str,
     base: u32,
@@ -67,11 +68,13 @@ impl Flat {
 }
 
 impl<'a> Layout<'a> {
-    pub fn new(resolve: &'a Resolve, base: u32) -> Result<Self> {
+    /// Lays out values of the types of `resolve` as used by `world`.
+    pub fn new(resolve: &'a Resolve, world: WorldId, base: u32) -> Result<Self> {
         let mut sizes = SizeAlign::default();
-        sizes.fill(resolve)?;
+        sizes.fill(resolve, world)?;
         Ok(Self {
             resolve,
+            world,
             sizes,
             src: "",
             base,
@@ -354,7 +357,7 @@ impl<'a> Layout<'a> {
     fn flat_types(&self, ty: &Type) -> Result<Vec<WasmType>> {
         let mut storage = [WasmType::I32; 64];
         let mut flat = FlatTypes::new(&mut storage);
-        if !self.resolve.push_flat(ty, &mut flat) {
+        if !self.resolve.push_flat(self.world, ty, &mut flat) {
             bail!("too many flat values");
         }
         Ok(flat.to_vec())
@@ -716,13 +719,22 @@ mod tests {
     use super::*;
     use wasm_wave::untyped::UntypedValue;
 
-    fn flatten(wit: &str, src: &str) -> Vec<Flat> {
+    /// Parses `wit`, a package with an interface `i`, adding a world `w`
+    /// exporting it.
+    fn parse(wit: &str) -> (Resolve, WorldId, wit_parser::InterfaceId) {
         let mut resolve = Resolve::default();
-        let pkg = resolve.push_str("test.wit", wit).unwrap();
+        let wit = format!("{wit}\nworld w {{ export i; }}");
+        let pkg = resolve.push_str("test.wit", &wit).unwrap();
+        let world = resolve.select_world(&[pkg], Some("w")).unwrap();
         let iface = resolve.packages[pkg].interfaces["i"];
+        (resolve, world, iface)
+    }
+
+    fn flatten(wit: &str, src: &str) -> Vec<Flat> {
+        let (resolve, world, iface) = parse(wit);
         let ty = Type::Id(resolve.interfaces[iface].types["v"]);
         let value = UntypedValue::parse(src).unwrap();
-        let mut layout = Layout::new(&resolve, 8).unwrap();
+        let mut layout = Layout::new(&resolve, world, 8).unwrap();
         layout.set_source(src);
         let mut out = vec![];
         layout.flatten(&ty, value.node(), &mut out).unwrap();
@@ -765,13 +777,11 @@ mod tests {
             interface i {
                 record r { a: option<u8>, b: option<f64> }
             }";
-        let mut resolve = Resolve::default();
-        let pkg = resolve.push_str("test.wit", wit).unwrap();
-        let iface = resolve.packages[pkg].interfaces["i"];
+        let (resolve, world, iface) = parse(wit);
         let ty = Type::Id(resolve.interfaces[iface].types["r"]);
         let src = "{b: 1.5}";
         let value = UntypedValue::parse(src).unwrap();
-        let mut layout = Layout::new(&resolve, 8).unwrap();
+        let mut layout = Layout::new(&resolve, world, 8).unwrap();
         layout.set_source(src);
         let mut out = vec![];
         layout.flatten(&ty, value.node(), &mut out).unwrap();

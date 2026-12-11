@@ -235,12 +235,12 @@ version = "0.2.2-dev"
 dependencies = [
  "anyhow",
  "test-harness",
- "wasm-encoder 0.263.0",
- "wasm-metadata 0.263.0",
+ "wasm-encoder 0.264.0",
+ "wasm-metadata 0.264.0",
  "wasm-wave",
  "wasmtime",
- "wit-component 0.263.0",
- "wit-parser 0.263.0",
+ "wit-component 0.264.0",
+ "wit-parser 0.264.0",
 ]
 
 [[package]]
@@ -541,8 +541,8 @@ dependencies = [
  "test-harness",
  "wasmtime",
  "wit-bindgen",
- "wit-component 0.263.0",
- "wit-parser 0.263.0",
+ "wit-component 0.264.0",
+ "wit-parser 0.264.0",
 ]
 
 [[package]]
@@ -1388,7 +1388,7 @@ dependencies = [
  "wasmtime",
  "wasmtime-wasi",
  "wit-bindgen",
- "wit-parser 0.263.0",
+ "wit-parser 0.264.0",
 ]
 
 [[package]]
@@ -1588,14 +1588,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8997a297f42413bee775d73a750def062ee1ec4a6d904703cb08046c0296774d"
 dependencies = [
  "anyhow",
- "auditable-serde",
- "flate2",
  "indexmap",
- "serde",
- "serde_derive",
- "serde_json",
- "spdx",
- "url",
  "wasm-encoder 0.263.0",
  "wasmparser 0.263.0",
 ]
@@ -1607,16 +1600,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7835b37c16a0fb026135e368a75fd555c75329e38650fc2fb8f39bd34e2941f3"
 dependencies = [
  "anyhow",
+ "auditable-serde",
+ "flate2",
  "indexmap",
+ "serde",
+ "serde_derive",
+ "serde_json",
+ "spdx",
+ "url",
  "wasm-encoder 0.264.0",
  "wasmparser 0.264.0",
 ]
 
 [[package]]
 name = "wasm-wave"
-version = "0.263.0"
+version = "0.264.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee6d8d3340761c0f41fe624a1e88be7ae81c17a2c086a2286ada584d3c475188"
+checksum = "3999b6ee452d0986afb9061a4433857d70a4376cd266d8491681aaab09202647"
 dependencies = [
  "logos",
  "thiserror 2.0.21",
